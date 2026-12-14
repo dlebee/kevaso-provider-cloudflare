@@ -203,7 +203,7 @@ func setup(t *testing.T) *kit {
 	g.mu.Lock()
 	g.protected = protected
 	g.mu.Unlock()
-	t.Logf("zone: %d records not the e2e's (never written), %d kvt- records from an earlier run", len(k.before), left)
+	t.Logf("zone: snapshot of %d records not the e2e's (id, type, name, content, ttl, proxied, modified_on; never written), %d kvt- records from an earlier run", len(k.before), left)
 	if left > 0 {
 		k.sweep(t)
 	}
@@ -268,13 +268,21 @@ func (k *kit) checkUntouched(t *testing.T) {
 		}
 		now[r.ID] = r
 	}
-	if len(now) != len(k.before) {
-		t.Errorf("the zone had %d other records, has %d", len(k.before), len(now))
-	}
+	// Any difference outside kvt- fails loudly. Only IDs and field names are logged: the
+	// records' names and contents are the zone owner's.
 	for id, b := range k.before {
 		a, ok := now[id]
-		if !ok || a.ModifiedOn != b.ModifiedOn || a.Content != b.Content || a.Name != b.Name || a.TTL != b.TTL {
-			t.Errorf("a record not the e2e's changed (id %s)", id) // its name and content are the owner's: not logged
+		if !ok {
+			t.Errorf("PROTECTED RECORD CHANGED: record %s (not the e2e's) is gone", id)
+			continue
+		}
+		if d := differs(b, a); len(d) > 0 {
+			t.Errorf("PROTECTED RECORD CHANGED: record %s (not the e2e's) changed: %s", id, strings.Join(d, ", "))
+		}
+	}
+	for id := range now {
+		if _, ok := k.before[id]; !ok {
+			t.Errorf("PROTECTED ZONE CHANGED: record %s, not kvt-, appeared during the run", id)
 		}
 	}
 	k.g.mu.Lock()
@@ -285,6 +293,34 @@ func (k *kit) checkUntouched(t *testing.T) {
 	if !t.Failed() {
 		t.Logf("clean: no kvt- record left; the %d other records unchanged", len(k.before))
 	}
+}
+
+// differs names the fields of a record snapshot that changed: id, type, name, content, ttl,
+// proxied, and Cloudflare's own modified_on.
+func differs(b, a cloudflare.DNSRecord) []string {
+	var d []string
+	if a.ID != b.ID {
+		d = append(d, "id")
+	}
+	if a.Type != b.Type {
+		d = append(d, "type")
+	}
+	if a.Name != b.Name {
+		d = append(d, "name")
+	}
+	if a.Content != b.Content {
+		d = append(d, "content")
+	}
+	if a.TTL != b.TTL {
+		d = append(d, "ttl")
+	}
+	if (a.Proxied == nil) != (b.Proxied == nil) || (a.Proxied != nil && *a.Proxied != *b.Proxied) {
+		d = append(d, "proxied")
+	}
+	if a.ModifiedOn != b.ModifiedOn {
+		d = append(d, "modified_on")
+	}
+	return d
 }
 
 // at is what the zone has at name, as "TYPE content ttl[ proxied]", sorted.
@@ -551,4 +587,25 @@ func TestDNS01LetsEncryptStaging(t *testing.T) {
 	t.Logf("issued by %s for %v, until %s", leaf.Issuer.CommonName, leaf.DNSNames, leaf.NotAfter.Format(time.DateOnly))
 	k.expect(t, "_acme-challenge."+host)
 	k.expect(t, cloudflare.OwnerPrefix+"._acme-challenge."+host)
+}
+
+// The snapshot comparison notices a change to each field it keeps (no zone needed).
+func TestDiffers(t *testing.T) {
+	no, yes := false, true
+	b := cloudflare.DNSRecord{ID: "1", Type: "A", Name: "www.example.com", Content: "192.0.2.1", TTL: 1, Proxied: &no, ModifiedOn: "t0"}
+	if d := differs(b, b); len(d) != 0 {
+		t.Fatalf("the same record: %v", d)
+	}
+	for field, a := range map[string]cloudflare.DNSRecord{
+		"type":        {ID: "1", Type: "AAAA", Name: b.Name, Content: b.Content, TTL: 1, Proxied: &no, ModifiedOn: "t0"},
+		"name":        {ID: "1", Type: "A", Name: "x.example.com", Content: b.Content, TTL: 1, Proxied: &no, ModifiedOn: "t0"},
+		"content":     {ID: "1", Type: "A", Name: b.Name, Content: "192.0.2.2", TTL: 1, Proxied: &no, ModifiedOn: "t0"},
+		"ttl":         {ID: "1", Type: "A", Name: b.Name, Content: b.Content, TTL: 300, Proxied: &no, ModifiedOn: "t0"},
+		"proxied":     {ID: "1", Type: "A", Name: b.Name, Content: b.Content, TTL: 1, Proxied: &yes, ModifiedOn: "t0"},
+		"modified_on": {ID: "1", Type: "A", Name: b.Name, Content: b.Content, TTL: 1, Proxied: &no, ModifiedOn: "t1"},
+	} {
+		if d := differs(b, a); !slices.Equal(d, []string{field}) {
+			t.Errorf("%s changed: %v", field, d)
+		}
+	}
 }

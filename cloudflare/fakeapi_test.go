@@ -29,6 +29,9 @@ type fakeAPI struct {
 	fail map[string][]int
 	// pageSize is the largest page it answers (default 100).
 	pageSize int
+	// unowned are the updates and deletes of a record whose name had no _kevaso-owner record
+	// (an owner record itself counts as marked): every test fails if there is one.
+	unowned []string
 }
 
 func newFakeAPI(t *testing.T) (*fakeAPI, *Provider) {
@@ -36,6 +39,13 @@ func newFakeAPI(t *testing.T) (*fakeAPI, *Provider) {
 	f := &fakeAPI{records: map[string][]DNSRecord{}, next: 100, token: "test-token", fail: map[string][]int{}}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
+	t.Cleanup(func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if len(f.unowned) > 0 {
+			t.Errorf("updated or deleted records without our owner marking: %v", f.unowned)
+		}
+	})
 	p := New(f.token)
 	p.API.BaseURL = srv.URL
 	p.API.RetryWait = 1
@@ -130,6 +140,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.answer(w, http.StatusNotFound, nil, nil, APIMessage{Code: 81044, Message: "Record does not exist."})
 			return
 		}
+		if x := f.records[z][i]; !f.marked(z, x) {
+			f.unowned = append(f.unowned, r.Method+" "+x.Type+" "+x.Name)
+		}
 		switch r.Method {
 		case http.MethodDelete:
 			f.records[z] = append(f.records[z][:i], f.records[z][i+1:]...)
@@ -181,6 +194,19 @@ func (f *fakeAPI) refuse(z string, x DNSRecord, skip string) string {
 		}
 	}
 	return ""
+}
+
+// marked: x is an owner record, or its name has one (a TXT at _kevaso-owner.NAME).
+func (f *fakeAPI) marked(z string, x DNSRecord) bool {
+	if x.Type == "TXT" && strings.HasPrefix(x.Name, OwnerPrefix+".") {
+		return true
+	}
+	for _, o := range f.records[z] {
+		if o.Type == "TXT" && o.Name == OwnerPrefix+"."+x.Name {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *fakeAPI) hasZone(id string) bool {

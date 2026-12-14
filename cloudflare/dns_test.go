@@ -165,6 +165,41 @@ func TestForeignNamesRefused(t *testing.T) {
 	}
 }
 
+// Hard rule: a record whose name lacks our _kevaso-owner marking is never updated or deleted,
+// whatever is asked: every type, ensure and delete, with values that match what is there and
+// values that don't, under any owner. (The fake also checks this after every test.)
+func TestNeverWritesUnmarkedRecords(t *testing.T) {
+	f, p := newFakeAPI(t)
+	zones(f)
+	foreign := map[string][2]string{ // name → type, content
+		"www.example.com":    {"A", "198.51.100.1"},
+		"v6.example.com":     {"AAAA", "2001:db8::1"},
+		"verify.example.com": {"TXT", `"site-verification=abc"`},
+		"cdn.example.com":    {"CNAME", "cdn.example.net"},
+		"example.com":        {"TXT", `"v=spf1 -all"`},
+	}
+	for n, tc := range foreign {
+		f.add("z1", tc[0], n, tc[1])
+	}
+	before, n := f.dump("z1"), f.mark()
+	for name, tc := range foreign {
+		for _, typ := range Types {
+			for _, vals := range [][]string{{DecodeTXT(tc[1])}, {"203.0.113.77"}, nil} {
+				for _, o := range []string{owner, "kevaso:other/ns/x"} {
+					r := kdi.Record{Provider: DNSName, Name: name, Type: typ, Values: vals, Owner: o}
+					_ = p.EnsureRecord(ctx, r)
+					if err := p.DeleteRecord(ctx, r); !errors.Is(err, driver.ErrNotFound) {
+						t.Errorf("delete %s %s: %v (no owner record: nothing of ours)", name, typ, err)
+					}
+				}
+			}
+		}
+	}
+	if w := f.writes(n); len(w) != 0 || f.dump("z1") != before {
+		t.Fatalf("wrote to records without our marking: %v\n%s", w, f.dump("z1"))
+	}
+}
+
 // Every record type it writes, at its own name and one beside another: values in their
 // canonical form, TXT quoted (and long ones split), a CNAME without its trailing dot.
 func TestTypes(t *testing.T) {
