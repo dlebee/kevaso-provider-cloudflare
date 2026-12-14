@@ -1,0 +1,7 @@
+# core's linters and formatters (kevaso core's .golangci.yml), without its rules about core's own
+# packages.
+version: "2"
+linters:
+  enable: [errcheck, govet, ineffassign, staticcheck, unused, misspell, gocritic]
+formatters:
+  enable: [gofmt, goimports]

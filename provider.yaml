@@ -1,0 +1,25 @@
+# Kevaso's Cloudflare provider: apply it (kvo apply -f provider.yaml) after making its secret:
+#
+#   kvo create secret cloudflare -n kevaso-system --from-file token=FILE
+#
+# FILE holds a Cloudflare API token with the permission Zone, DNS, Edit on the zones it writes to.
+# make provider BASE_URL=https://… writes bin/provider.yaml with the real sha256s of make build's
+# binaries, served under BASE_URL.
+apiVersion: kevaso/v1
+kind: Provider
+metadata:
+  name: cloudflare
+spec:
+  version: 0.1.0
+  drivers: [kdi]
+  # The Cloudflare API token: only the controller side gets it (systemd credential token).
+  secretRef:
+    name: cloudflare
+  # KDI on one worker: only HTTPS to the Cloudflare API, which the default unit allows; nothing
+  # else beyond the default. There is no node side: nothing runs on every worker.
+  controllerSide:
+    runtime: process
+    placement: {on: workers}
+    sources:
+    - {os: linux, arch: amd64, url: "BASE_URL/kevaso-provider-cloudflare-linux-amd64", sha256: "SHA256_AMD64"}
+    - {os: linux, arch: arm64, url: "BASE_URL/kevaso-provider-cloudflare-linux-arm64", sha256: "SHA256_ARM64"}

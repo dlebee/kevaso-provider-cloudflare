@@ -1,0 +1,458 @@
+[
+ {
+  "id": "C-001",
+  "guard": "another owner's name changed",
+  "file": "cloudflare/dns.go",
+  "find": "case len(rs.owners) > 0 && !mine:\n\t\treturn fmt.Errorf(\"%s %s belongs to %q: %w\"",
+  "replace": "case len(rs.owners) > 0 && !mine && false:\n\t\treturn fmt.Errorf(\"%s %s belongs to %q: %w\"",
+  "mutation": "another owner's name changed",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "ensure refuses a name another owner holds"
+ },
+ {
+  "id": "C-002",
+  "guard": "records made outside Kevaso taken over",
+  "file": "cloudflare/dns.go",
+  "find": "case len(rs.owners) == 0 && rs.anyManaged():",
+  "replace": "case false:",
+  "mutation": "records made outside Kevaso taken over",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "ensure refuses a name with records but no owner record"
+ },
+ {
+  "id": "C-003",
+  "guard": "no owner record written",
+  "file": "cloudflare/dns.go",
+  "find": "case len(rs.owners) == 0:\n\t\tif _, err := p.API.CreateRecord",
+  "replace": "case false:\n\t\tif _, err := p.API.CreateRecord",
+  "mutation": "no owner record written",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "every name it writes is marked as the owner's"
+ },
+ {
+  "id": "C-004",
+  "guard": "another provider's record written",
+  "file": "cloudflare/dns.go",
+  "find": "\tif r.Provider != DNSName && r.Provider != \"\" {\n\t\treturn fmt.Errorf(\"DNS provider %s: %w\", r.Provider, driver.ErrUnsupported)\n\t}\n\tif !managed",
+  "replace": "\tif false {\n\t\treturn fmt.Errorf(\"DNS provider %s: %w\", r.Provider, driver.ErrUnsupported)\n\t}\n\tif !managed",
+  "mutation": "another provider's record written",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "ensure only serves its own DNS provider name"
+ },
+ {
+  "id": "C-005",
+  "guard": "any record type written",
+  "file": "cloudflare/dns.go",
+  "find": "if !managed(r.Type) {",
+  "replace": "if false {",
+  "mutation": "any record type written",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "only A, AAAA, TXT, CNAME"
+ },
+ {
+  "id": "C-006",
+  "guard": "a record with no owner",
+  "file": "cloudflare/dns.go",
+  "find": "if r.Owner == \"\" {",
+  "replace": "if false {",
+  "mutation": "a record with no owner",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "every record has an owner"
+ },
+ {
+  "id": "C-007",
+  "guard": "the least specific zone",
+  "file": "cloudflare/dns.go",
+  "find": "(best == nil || len(d) > len(best.Name))",
+  "replace": "(best == nil || len(d) < len(best.Name))",
+  "mutation": "the least specific zone",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "the record goes in the zone that holds it"
+ },
+ {
+  "id": "C-008",
+  "guard": "a sibling name matches the zone",
+  "file": "cloudflare/dns.go",
+  "find": "strings.HasSuffix(name, \".\"+d)",
+  "replace": "strings.HasSuffix(name, d)",
+  "mutation": "a sibling name matches the zone",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "badexample.com is not in example.com"
+ },
+ {
+  "id": "C-009",
+  "guard": "TTL never put right",
+  "file": "cloudflare/dns.go",
+  "find": "if r.TTL > 0 && x.TTL != TTL(r.TTL) {",
+  "replace": "if false {",
+  "mutation": "TTL never put right",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a new TTL reaches the record"
+ },
+ {
+  "id": "C-010",
+  "guard": "proxy left on",
+  "file": "cloudflare/dns.go",
+  "find": "if proxiable(r.Type) && x.Proxied != nil && *x.Proxied {",
+  "replace": "if false {",
+  "mutation": "proxy left on",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "records are DNS only"
+ },
+ {
+  "id": "C-011",
+  "guard": "created without proxied false",
+  "file": "cloudflare/dns.go",
+  "find": "\t\tif proxiable(r.Type) {\n\t\t\tc.Proxied = &off\n\t\t}",
+  "replace": "",
+  "mutation": "created without proxied false",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "records are DNS only, whatever the zone's default"
+ },
+ {
+  "id": "C-012",
+  "guard": "a changed value deleted, then created",
+  "file": "cloudflare/dns.go",
+  "find": "\t\tif len(missing) > 0 {\n\t\t\tup :=",
+  "replace": "\t\tif false {\n\t\t\tup :=",
+  "mutation": "a changed value deleted, then created",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "no moment without a record when a value changes"
+ },
+ {
+  "id": "C-013",
+  "guard": "a duplicate kept",
+  "file": "cloudflare/dns.go",
+  "find": "if !wantSet[v] || have[v] {",
+  "replace": "if !wantSet[v] {",
+  "mutation": "a duplicate kept",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "one record per value"
+ },
+ {
+  "id": "C-014",
+  "guard": "a value asked twice made twice",
+  "file": "cloudflare/dns.go",
+  "find": "if !seen[v] {",
+  "replace": "if true {",
+  "mutation": "a value asked twice made twice",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "one record per value"
+ },
+ {
+  "id": "C-015",
+  "guard": "an unwanted value kept",
+  "file": "cloudflare/dns.go",
+  "find": "\t\t\tmissing = missing[1:]\n\t\t\tcontinue\n\t\t}\n\t\tif err := p.API.DeleteRecord(ctx, z.ID, x.ID); err != nil && !isNotFound(err) {",
+  "replace": "\t\t\tmissing = missing[1:]\n\t\t\tcontinue\n\t\t}\n\t\tif err := error(nil); err != nil && !isNotFound(err) {",
+  "mutation": "an unwanted value kept",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "the record set is exactly the values asked"
+ },
+ {
+  "id": "C-016",
+  "guard": "an address of the wrong family",
+  "file": "cloudflare/dns.go",
+  "find": "a.Is4() != (r.Type == \"A\")",
+  "replace": "false",
+  "mutation": "an address of the wrong family",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "A is IPv4, AAAA IPv6"
+ },
+ {
+  "id": "C-017",
+  "guard": "a mapped IPv4 in an AAAA",
+  "file": "cloudflare/dns.go",
+  "find": "|| a.Is4In6() {",
+  "replace": "{",
+  "mutation": "a mapped IPv4 in an AAAA",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "AAAA is IPv6"
+ },
+ {
+  "id": "C-018",
+  "guard": "two CNAME targets",
+  "file": "cloudflare/dns.go",
+  "find": "if r.Type == \"CNAME\" && len(out) > 1 {",
+  "replace": "if false {",
+  "mutation": "two CNAME targets",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a CNAME has one target"
+ },
+ {
+  "id": "C-019",
+  "guard": "addresses compared as text",
+  "file": "cloudflare/dns.go",
+  "find": "\t\tif a, err := netip.ParseAddr(content); err == nil {\n\t\t\treturn a.String()\n\t\t}",
+  "replace": "",
+  "mutation": "addresses compared as text",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "an address written another way is the same"
+ },
+ {
+  "id": "C-020",
+  "guard": "host names compared as text",
+  "file": "cloudflare/dns.go",
+  "find": "\tcase \"CNAME\":\n\t\treturn fqdn(content)",
+  "replace": "\tcase \"CNAME\":\n\t\treturn content",
+  "mutation": "host names compared as text",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a CNAME target in other case or with its dot is the same"
+ },
+ {
+  "id": "C-021",
+  "guard": "owner compared quoted",
+  "file": "cloudflare/dns.go",
+  "find": "if v := DecodeTXT(o.Content); v != owner {",
+  "replace": "if v := o.Content; v != owner {",
+  "mutation": "owner compared quoted",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "the owner record is read as its text"
+ },
+ {
+  "id": "C-022",
+  "guard": "delete without an owner record",
+  "file": "cloudflare/dns.go",
+  "find": "\tif len(rs.owners) == 0 {\n\t\treturn driver.ErrNotFound\n\t}",
+  "replace": "",
+  "mutation": "delete without an owner record",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "delete never touches a name without our owner record"
+ },
+ {
+  "id": "C-023",
+  "guard": "delete of another owner's name",
+  "file": "cloudflare/dns.go",
+  "find": "if mine, who := rs.ownedBy(r.Owner); !mine {",
+  "replace": "if mine, who := rs.ownedBy(r.Owner); false && !mine {",
+  "mutation": "delete of another owner's name",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "delete never touches another owner's name"
+ },
+ {
+  "id": "C-024",
+  "guard": "owner record deleted while records are left",
+  "file": "cloudflare/dns.go",
+  "find": "\tif !left {\n\t\tfor _, o := range rs.owners {",
+  "replace": "\tif !left || true {\n\t\tfor _, o := range rs.owners {",
+  "mutation": "owner record deleted while records are left",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "the owner record stays while a type is left"
+ },
+ {
+  "id": "C-025",
+  "guard": "deleting nothing says done",
+  "file": "cloudflare/dns.go",
+  "find": "\tif gone {\n\t\treturn driver.ErrNotFound",
+  "replace": "\tif gone && false {\n\t\treturn driver.ErrNotFound",
+  "mutation": "deleting nothing says done",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "delete twice is NotFound"
+ },
+ {
+  "id": "C-026",
+  "guard": "another provider's record deleted",
+  "file": "cloudflare/dns.go",
+  "find": "\tif r.Provider != DNSName && r.Provider != \"\" {\n\t\treturn fmt.Errorf(\"DNS provider %s: %w\", r.Provider, driver.ErrUnsupported)\n\t}\n\tname := fqdn(r.Name)\n\tz, err",
+  "replace": "\tif false {\n\t\treturn fmt.Errorf(\"DNS provider %s: %w\", r.Provider, driver.ErrUnsupported)\n\t}\n\tname := fqdn(r.Name)\n\tz, err",
+  "mutation": "another provider's record deleted",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "delete only serves its own DNS provider name"
+ },
+ {
+  "id": "C-027",
+  "guard": "TXT not escaped",
+  "file": "cloudflare/dns.go",
+  "find": "strings.NewReplacer(`\\`, `\\\\`, `\"`, `\\\"`).Replace(v[:n])",
+  "replace": "v[:n]",
+  "mutation": "TXT not escaped",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a TXT value with quotes is written as it is"
+ },
+ {
+  "id": "C-028",
+  "guard": "TXT not split",
+  "file": "cloudflare/dns.go",
+  "find": "n := min(len(v), 255)",
+  "replace": "n := len(v)",
+  "mutation": "TXT not split",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a TXT value over 255 bytes is written"
+ },
+ {
+  "id": "C-029",
+  "guard": "TXT escapes not read",
+  "file": "cloudflare/dns.go",
+  "find": "\t\tcase ch == '\\\\' && i+1 < len(c):\n\t\t\ti++\n\t\t\tb.WriteByte(c[i])\n",
+  "replace": "",
+  "mutation": "TXT escapes not read",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a TXT value with quotes is read as it is"
+ },
+ {
+  "id": "C-030",
+  "guard": "TTL below Cloudflare's minimum",
+  "file": "cloudflare/dns.go",
+  "find": "\tcase ttl < 60:\n\t\treturn 60",
+  "replace": "\tcase ttl < 0:\n\t\treturn 60",
+  "mutation": "TTL below Cloudflare's minimum",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a short TTL becomes 60"
+ },
+ {
+  "id": "C-031",
+  "guard": "busy never tried again",
+  "file": "cloudflare/api.go",
+  "find": "return status == http.StatusTooManyRequests ||",
+  "replace": "return false &&",
+  "mutation": "busy never tried again",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "rate limits are waited out"
+ },
+ {
+  "id": "C-032",
+  "guard": "busy tried forever",
+  "file": "cloudflare/api.go",
+  "find": "if retryable(resp.StatusCode) && attempt < retries {",
+  "replace": "if retryable(resp.StatusCode) {",
+  "mutation": "busy tried forever",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a call gives up after its retries"
+ },
+ {
+  "id": "C-033",
+  "guard": "first page only",
+  "file": "cloudflare/api.go",
+  "find": "if page >= total || len(got) == 0 {",
+  "replace": "if page >= total || true {",
+  "mutation": "first page only",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "zones and records past one page are seen"
+ },
+ {
+  "id": "C-034",
+  "guard": "404 not NotFound",
+  "file": "cloudflare/api.go",
+  "find": "\tif e.Status == http.StatusNotFound {\n\t\treturn driver.ErrNotFound",
+  "replace": "\tif false {\n\t\treturn driver.ErrNotFound",
+  "mutation": "404 not NotFound",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a record deleted meanwhile is no error"
+ },
+ {
+  "id": "C-035",
+  "guard": "no hint on a refused token",
+  "file": "cloudflare/api.go",
+  "find": "\tif e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden {",
+  "replace": "\tif false {",
+  "mutation": "no hint on a refused token",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "a refused token says what it needs"
+ },
+ {
+  "id": "C-036",
+  "guard": "no token sent",
+  "file": "cloudflare/api.go",
+  "find": "req.Header.Set(\"Authorization\", \"Bearer \"+a.Token)",
+  "replace": "req.Header.Set(\"Authorization\", \"Bearer\")",
+  "mutation": "no token sent",
+  "packages": [
+   "./cloudflare"
+  ],
+  "protects": "the token authenticates every call"
+ },
+ {
+  "id": "C-037",
+  "guard": "unknown config keys accepted",
+  "file": "cmd/kevaso-provider-cloudflare/main.go",
+  "find": "\tif len(unknown) == 0 {\n\t\treturn nil",
+  "replace": "\tif true {\n\t\treturn nil",
+  "mutation": "unknown config keys accepted",
+  "packages": [
+   "./cmd/kevaso-provider-cloudflare"
+  ],
+  "protects": "a misspelled key is refused"
+ },
+ {
+  "id": "C-038",
+  "guard": "an empty token accepted",
+  "file": "cmd/kevaso-provider-cloudflare/main.go",
+  "find": "\tif t == \"\" {",
+  "replace": "\tif false {",
+  "mutation": "an empty token accepted",
+  "packages": [
+   "./cmd/kevaso-provider-cloudflare"
+  ],
+  "protects": "an empty token is refused at start"
+ }
+]
